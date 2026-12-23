@@ -1,0 +1,132 @@
+package com.siercorp.animate
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val bg = Color(0xFF090A0C)
+private val panel = Color(0xFF17191E)
+private val neon = Color(0xFFFFE500)
+private val muted = Color(0xFF9A9DA5)
+private data class MediaItem(val id: Long, val name: String, val uri: Uri, val video: Boolean, val deleted: Boolean = false)
+
+class MainActivity : ComponentActivity() {
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { AnimateApp() } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnimateApp() {
+ var page by remember { mutableStateOf("Início") }
+ var feature by remember { mutableStateOf("Animar fotografia") }
+ var library by remember { mutableStateOf(listOf<MediaItem>()) }
+ var selected by remember { mutableStateOf(setOf<Long>()) }
+ var selecting by remember { mutableStateOf(false) }
+ var message by remember { mutableStateOf("") }
+ val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it, false); message = "Imagem adicionada à biblioteca." } }
+ val video = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it, true); message = "Vídeo adicionado à biblioteca." } }
+ MaterialTheme(colorScheme = darkColorScheme(primary = neon, background = bg, surface = panel, onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White)) {
+  Scaffold(containerColor = bg, topBar = {
+   TopAppBar(title = { Column { Text("SIER ANIMATE", color = neon, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("DÊ VIDA ÀS SUAS IDEIAS", color = muted, fontSize = 10.sp) } },
+    actions = { if (page == "Criações") TextButton(onClick = { selecting = !selecting; selected = emptySet() }) { Text(if (selecting) "Cancelar" else "Selecionar", color = neon) }; IconButton(onClick = { page = "Configurações" }) { Icon(Icons.Default.Settings, null, tint = neon) } },
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = bg))
+  }, bottomBar = {
+   NavigationBar(containerColor = panel) {
+    listOf("Início", "Criações", "Lixeira").forEach { p ->
+     NavigationBarItem(selected = page == p, onClick = { page = p; selecting = false; selected = emptySet() },
+      icon = { Icon(when(p) { "Início" -> Icons.Default.Home; "Criações" -> Icons.Default.Movie; else -> Icons.Default.Delete }, null) },
+      label = { Text(p) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = neon, selectedTextColor = neon, indicatorColor = Color(0xFF383300), unselectedIconColor = muted, unselectedTextColor = muted))
+    }
+   }
+  }) { pad ->
+   Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)) {
+    when(page) {
+     "Início" -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
+      item { Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(20.dp)).padding(18.dp)) {
+       Text("SUA FOTO. UMA NOVA VIDA.", color = neon, fontSize = 19.sp, fontWeight = FontWeight.Black)
+       Text("Crie, transforme e organize suas animações.", color = Color.White, fontSize = 13.sp)
+       Spacer(Modifier.height(12.dp))
+       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { photo.launch("image/*") }, colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Icon(Icons.Default.AddPhotoAlternate, null); Text(" Escolher foto") }
+        OutlinedButton(onClick = { video.launch("video/*") }) { Text("Vídeo", color = neon) }
+       }
+      } }
+      item { Text("FERRAMENTAS CRIATIVAS", color = neon, fontWeight = FontWeight.Bold) }
+      items(listOf("Animar fotografia", "Fazer foto dançar", "Trocar rosto em vídeo", "Criar vídeo de dança", "Foto falando ou cantando", "Transformar em desenho", "Minha voz", "Movimento por texto")) { name ->
+       Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(14.dp)).clickable { feature = name; page = "Ferramenta" }.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.AutoAwesome, null, tint = neon); Spacer(Modifier.width(12.dp)); Text(name, color = Color.White, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = neon)
+       }
+      }
+      item { Text("MINHAS CRIAÇÕES: " + library.count { !it.deleted }, color = neon) }
+     }
+     "Ferramenta" -> Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+      Text(feature.uppercase(), color = neon, fontSize = 21.sp, fontWeight = FontWeight.Black)
+      Text("Escolha o arquivo que deseja usar como origem.", color = Color.White)
+      Button(onClick = { photo.launch("image/*") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("Selecionar fotografia") }
+      OutlinedButton(onClick = { video.launch("video/*") }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar vídeo", color = neon) }
+      Text("A geração real por IA depende da conexão com um serviço de processamento. Esta versão não finge que uma animação foi criada.", color = muted, fontSize = 12.sp)
+      Text("Use somente rostos e vozes com autorização.", color = neon, fontSize = 12.sp)
+     }
+     "Criações" -> {
+      Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+       Text("MINHAS CRIAÇÕES", color = neon, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+       if (selecting && selected.isNotEmpty()) TextButton(onClick = { library = library.map { if (it.id in selected) it.copy(deleted = true) else it }; selected = emptySet(); selecting = false; message = "Itens enviados para a lixeira." }) { Text("Lixeira (" + selected.size + ")", color = neon) }
+      }
+      val active = library.filter { !it.deleted }
+      if (active.isEmpty()) Empty("Nenhuma criação ainda.")
+      else LazyColumn { items(active, key = { it.id }) { item ->
+       Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(panel, RoundedCornerShape(12.dp)).clickable { if (selecting) selected = if (item.id in selected) selected - item.id else selected + item.id }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (item.video) Icons.Default.Videocam else Icons.Default.Image, null, tint = neon); Spacer(Modifier.width(10.dp)); Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
+        if (selecting) Checkbox(item.id in selected, { selected = if (it) selected + item.id else selected - item.id }, colors = CheckboxDefaults.colors(checkedColor = neon))
+       }
+      } }
+     }
+     "Lixeira" -> {
+      val trash = library.filter { it.deleted }
+      Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+       Text("LIXEIRA", color = neon, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+       if (trash.isNotEmpty()) TextButton(onClick = { library = library.filterNot { it.deleted }; message = "Lixeira esvaziada." }) { Text("Esvaziar", color = neon) }
+      }
+      if (trash.isEmpty()) Empty("Lixeira vazia.")
+      else LazyColumn { items(trash, key = { it.id }) { item ->
+       Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(panel, RoundedCornerShape(12.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
+        IconButton(onClick = { library = library.map { if (it.id == item.id) it.copy(deleted = false) else it }; message = "Item restaurado." }) { Icon(Icons.Default.Restore, "Restaurar", tint = neon) }
+        IconButton(onClick = { library = library.filterNot { it.id == item.id }; message = "Excluído permanentemente." }) { Icon(Icons.Default.DeleteForever, "Excluir", tint = Color.Red) }
+       }
+      } }
+     }
+     else -> Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text("CONFIGURAÇÕES", color = neon, fontWeight = FontWeight.Black, fontSize = 20.sp)
+      Text("SIER CORP • SIER ANIMATE 1.0.0", color = Color.White)
+      Text("Tema preto com amarelo neon. Planos Básico, Plus, Premium e licença vitalícia serão conectados ao sistema de contas e pagamentos.", color = muted)
+      Text("Clonagem de rosto e voz exige consentimento.", color = neon)
+     }
+    }
+    if (message.isNotBlank()) Text(message, color = neon, fontSize = 12.sp, modifier = Modifier.clickable { message = "" }.padding(8.dp))
+   }
+  }
+ }
+}
+
+@Composable
+private fun Empty(label: String) { Box(Modifier.fillMaxWidth().padding(top = 55.dp), contentAlignment = Alignment.Center) { Text(label, color = muted) } }
