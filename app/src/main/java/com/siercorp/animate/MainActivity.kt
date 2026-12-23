@@ -1,5 +1,6 @@
 package com.siercorp.animate
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,6 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,7 +31,7 @@ private val bg = Color(0xFF090A0C)
 private val panel = Color(0xFF17191E)
 private val neon = Color(0xFFFFE500)
 private val muted = Color(0xFF9A9DA5)
-private data class MediaItem(val id: Long, val name: String, val uri: Uri, val video: Boolean, val deleted: Boolean = false)
+private data class MediaItem(val id: Long, val name: String, val uri: String, val video: Boolean, val deleted: Boolean = false)
 
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { AnimateApp() } }
@@ -36,14 +40,32 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AnimateApp() {
+ val context = LocalContext.current
+ val prefs = remember { context.getSharedPreferences("sier_animate_library", 0) }
+ fun saveItems(items: List<MediaItem>) {
+  val arr = JSONArray()
+  items.forEach { x -> arr.put(JSONObject().put("id", x.id).put("name", x.name).put("uri", x.uri).put("video", x.video).put("deleted", x.deleted)) }
+  prefs.edit().putString("items", arr.toString()).apply()
+ }
+ fun readItems(): List<MediaItem> = try {
+  val arr = JSONArray(prefs.getString("items", "[]"))
+  (0 until arr.length()).map { i -> val x = arr.getJSONObject(i); MediaItem(x.getLong("id"), x.getString("name"), x.getString("uri"), x.getBoolean("video"), x.optBoolean("deleted")) }
+ } catch (_: Exception) { emptyList() }
  var page by remember { mutableStateOf("Início") }
  var feature by remember { mutableStateOf("Animar fotografia") }
- var library by remember { mutableStateOf(listOf<MediaItem>()) }
+ var library by remember { mutableStateOf(readItems()) }
+ LaunchedEffect(library) { saveItems(library) }
  var selected by remember { mutableStateOf(setOf<Long>()) }
  var selecting by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
- val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it, false); message = "Imagem adicionada à biblioteca." } }
- val video = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let { library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it, true); message = "Vídeo adicionado à biblioteca." } }
+ val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
+  try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+  library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it.toString(), false); message = "Imagem salva na biblioteca."
+ } }
+ val video = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
+  try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+  library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it.toString(), true); message = "Vídeo salvo na biblioteca."
+ } }
  MaterialTheme(colorScheme = darkColorScheme(primary = neon, background = bg, surface = panel, onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White)) {
   Scaffold(containerColor = bg, topBar = {
    TopAppBar(title = { Column { Text("SIER ANIMATE", color = neon, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("DÊ VIDA ÀS SUAS IDEIAS", color = muted, fontSize = 10.sp) } },
@@ -66,8 +88,8 @@ private fun AnimateApp() {
        Text("Crie, transforme e organize suas animações.", color = Color.White, fontSize = 13.sp)
        Spacer(Modifier.height(12.dp))
        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { photo.launch("image/*") }, colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Icon(Icons.Default.AddPhotoAlternate, null); Text(" Escolher foto") }
-        OutlinedButton(onClick = { video.launch("video/*") }) { Text("Vídeo", color = neon) }
+        Button(onClick = { photo.launch(arrayOf("image/*")) }, colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Icon(Icons.Default.AddPhotoAlternate, null); Text(" Escolher foto") }
+        OutlinedButton(onClick = { video.launch(arrayOf("video/*")) }) { Text("Vídeo", color = neon) }
        }
       } }
       item { Text("FERRAMENTAS CRIATIVAS", color = neon, fontWeight = FontWeight.Bold) }
@@ -94,7 +116,10 @@ private fun AnimateApp() {
       val active = library.filter { !it.deleted }
       if (active.isEmpty()) Empty("Nenhuma criação ainda.")
       else LazyColumn { items(active, key = { it.id }) { item ->
-       Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(panel, RoundedCornerShape(12.dp)).clickable { if (selecting) selected = if (item.id in selected) selected - item.id else selected + item.id }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+       Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(panel, RoundedCornerShape(12.dp)).clickable {
+        if (selecting) selected = if (item.id in selected) selected - item.id else selected + item.id
+        else try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), if (item.video) "video/*" else "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (_: Exception) { message = "Não foi possível abrir este arquivo." }
+       }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (item.video) Icons.Default.Videocam else Icons.Default.Image, null, tint = neon); Spacer(Modifier.width(10.dp)); Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
         if (selecting) Checkbox(item.id in selected, { selected = if (it) selected + item.id else selected - item.id }, colors = CheckboxDefaults.colors(checkedColor = neon))
        }
