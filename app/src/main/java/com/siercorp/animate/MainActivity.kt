@@ -121,6 +121,7 @@ private fun AnimateApp() {
         else try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), if (item.video) "video/*" else "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (_: Exception) { message = "Não foi possível abrir este arquivo." }
        }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (item.video) Icons.Default.Videocam else Icons.Default.Image, null, tint = neon); Spacer(Modifier.width(10.dp)); Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
+        IconButton(onClick = { library = library.map { if (it.id == item.id) it.copy(deleted = true) else it }; selected = selected - item.id; message = "Item enviado para a lixeira." }) { Icon(Icons.Default.Delete, "Enviar para a lixeira", tint = neon) }
         if (selecting) Checkbox(item.id in selected, { selected = if (it) selected + item.id else selected - item.id }, colors = CheckboxDefaults.colors(checkedColor = neon))
        }
       } }
