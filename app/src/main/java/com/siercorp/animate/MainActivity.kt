@@ -1,6 +1,11 @@
 package com.siercorp.animate
 
 import android.content.Intent
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,6 +36,7 @@ private val bg = Color(0xFF090A0C)
 private val panel = Color(0xFF17191E)
 private val neon = Color(0xFFFFE500)
 private val muted = Color(0xFF9A9DA5)
+private fun valuesName(item: MediaItem, video: Boolean) = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + if (video) ".mp4" else ".jpg"
 private data class MediaItem(val id: Long, val name: String, val uri: String, val video: Boolean, val deleted: Boolean = false)
 
 class MainActivity : ComponentActivity() {
@@ -58,6 +64,38 @@ private fun AnimateApp() {
  var selected by remember { mutableStateOf(setOf<Long>()) }
  var selecting by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
+ fun saveToGallery(item: MediaItem) {
+  try {
+   val resolver = context.contentResolver
+   val source = Uri.parse(item.uri)
+   val mime = if (item.video) "video/mp4" else resolver.getType(source) ?: "image/jpeg"
+   val collection = if (item.video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+   val values = ContentValues().apply {
+    put(MediaStore.MediaColumns.DISPLAY_NAME, item.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + if (item.video) ".mp4" else ".jpg")
+    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+     put(MediaStore.MediaColumns.RELATIVE_PATH, if (item.video) Environment.DIRECTORY_MOVIES + "/SIER ANIMATE" else Environment.DIRECTORY_PICTURES + "/SIER ANIMATE")
+     put(MediaStore.MediaColumns.IS_PENDING, 1)
+    } else {
+     val folder = File(Environment.getExternalStoragePublicDirectory(if (item.video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES), "SIER ANIMATE")
+     folder.mkdirs()
+     put(MediaStore.MediaColumns.DATA, File(folder, valuesName(item, item.video)).absolutePath)
+    }
+   }
+   val target = resolver.insert(collection, values) ?: throw Exception("Não foi possível criar o arquivo na galeria.")
+   resolver.openInputStream(source).use { input ->
+    resolver.openOutputStream(target).use { output ->
+     if (input == null || output == null) throw Exception("Não foi possível acessar o arquivo.")
+     input.copyTo(output)
+    }
+   }
+   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+    resolver.update(target, done, null, null)
+   }
+   message = "Salvo na galeria do celular."
+  } catch (e: Exception) { message = "Não foi possível salvar na galeria: " + (e.message ?: "erro ao copiar arquivo") }
+ }
  val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
   try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
   library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it.toString(), false); message = "Imagem salva na biblioteca."
@@ -121,6 +159,7 @@ private fun AnimateApp() {
         else try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), if (item.video) "video/*" else "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (_: Exception) { message = "Não foi possível abrir este arquivo." }
        }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (item.video) Icons.Default.Videocam else Icons.Default.Image, null, tint = neon); Spacer(Modifier.width(10.dp)); Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
+        IconButton(onClick = { saveToGallery(item) }) { Icon(Icons.Default.SaveAlt, "Salvar na galeria", tint = neon) }
         IconButton(onClick = { library = library.map { if (it.id == item.id) it.copy(deleted = true) else it }; selected = selected - item.id; message = "Item enviado para a lixeira." }) { Icon(Icons.Default.Delete, "Enviar para a lixeira", tint = neon) }
         if (selecting) Checkbox(item.id in selected, { selected = if (it) selected + item.id else selected - item.id }, colors = CheckboxDefaults.colors(checkedColor = neon))
        }
