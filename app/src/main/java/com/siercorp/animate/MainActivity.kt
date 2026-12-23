@@ -1,6 +1,8 @@
 package com.siercorp.animate
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
@@ -64,6 +66,7 @@ private fun AnimateApp() {
  var selected by remember { mutableStateOf(setOf<Long>()) }
  var selecting by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
+ var pendingGalleryItem by remember { mutableStateOf<MediaItem?>(null) }
  fun saveToGallery(item: MediaItem) {
   try {
    val resolver = context.contentResolver
@@ -104,6 +107,11 @@ private fun AnimateApp() {
   try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
   library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it.toString(), true); message = "Vídeo salvo na biblioteca."
  } }
+ val galleryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+  val item = pendingGalleryItem
+  pendingGalleryItem = null
+  if (granted && item != null) saveToGallery(item) else if (!granted) message = "Permissão necessária para salvar na galeria."
+ }
  MaterialTheme(colorScheme = darkColorScheme(primary = neon, background = bg, surface = panel, onPrimary = Color.Black, onBackground = Color.White, onSurface = Color.White)) {
   Scaffold(containerColor = bg, topBar = {
    TopAppBar(title = { Column { Text("SIER ANIMATE", color = neon, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("DÊ VIDA ÀS SUAS IDEIAS", color = muted, fontSize = 10.sp) } },
@@ -159,7 +167,7 @@ private fun AnimateApp() {
         else try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), if (item.video) "video/*" else "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (_: Exception) { message = "Não foi possível abrir este arquivo." }
        }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (item.video) Icons.Default.Videocam else Icons.Default.Image, null, tint = neon); Spacer(Modifier.width(10.dp)); Text(item.name, color = Color.White, modifier = Modifier.weight(1f))
-        IconButton(onClick = { saveToGallery(item) }) { Icon(Icons.Default.SaveAlt, "Salvar na galeria", tint = neon) }
+        IconButton(onClick = { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) { pendingGalleryItem = item; galleryPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) } else saveToGallery(item) }) { Icon(Icons.Default.SaveAlt, "Salvar na galeria", tint = neon) }
         IconButton(onClick = { library = library.map { if (it.id == item.id) it.copy(deleted = true) else it }; selected = selected - item.id; message = "Item enviado para a lixeira." }) { Icon(Icons.Default.Delete, "Enviar para a lixeira", tint = neon) }
         if (selecting) Checkbox(item.id in selected, { selected = if (it) selected + item.id else selected - item.id }, colors = CheckboxDefaults.colors(checkedColor = neon))
        }
