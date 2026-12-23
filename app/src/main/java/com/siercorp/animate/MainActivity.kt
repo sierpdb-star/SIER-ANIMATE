@@ -103,8 +103,8 @@ private fun AnimateApp() {
      "Ferramenta" -> Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
       Text(feature.uppercase(), color = neon, fontSize = 21.sp, fontWeight = FontWeight.Black)
       Text("Escolha o arquivo que deseja usar como origem.", color = Color.White)
-      Button(onClick = { photo.launch("image/*") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("Selecionar fotografia") }
-      OutlinedButton(onClick = { video.launch("video/*") }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar vídeo", color = neon) }
+      Button(onClick = { photo.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("Selecionar fotografia") }
+      OutlinedButton(onClick = { video.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar vídeo", color = neon) }
       Text("A geração real por IA depende da conexão com um serviço de processamento. Esta versão não finge que uma animação foi criada.", color = muted, fontSize = 12.sp)
       Text("Use somente rostos e vozes com autorização.", color = neon, fontSize = 12.sp)
      }
