@@ -67,6 +67,10 @@ private fun AnimateApp() {
  var selecting by remember { mutableStateOf(false) }
  var message by remember { mutableStateOf("") }
  var pendingGalleryItem by remember { mutableStateOf<MediaItem?>(null) }
+ var animationPhotoUri by remember { mutableStateOf<Uri?>(null) }
+ var animationPhotoName by remember { mutableStateOf("") }
+ var animationVideoUri by remember { mutableStateOf<Uri?>(null) }
+ var animationVideoName by remember { mutableStateOf("") }
  fun saveToGallery(item: MediaItem) {
   try {
    val resolver = context.contentResolver
@@ -101,11 +105,11 @@ private fun AnimateApp() {
  }
  val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
   try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-  library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it.toString(), false); message = "Imagem salva na biblioteca."
+  if (page == "Ferramenta") { animationPhotoUri = it; animationPhotoName = it.lastPathSegment?.substringAfterLast("/") ?: "Imagem selecionada"; animationVideoUri = null; animationVideoName = ""; message = "Foto escolhida. Agora selecione o vídeo de referência." } else { library = library + MediaItem(System.currentTimeMillis(), "Imagem importada", it.toString(), false); message = "Imagem salva na biblioteca." }
  } }
  val video = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
   try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-  library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it.toString(), true); message = "Vídeo salvo na biblioteca."
+  if (page == "Ferramenta") { if (animationPhotoUri == null) message = "Escolha primeiro a foto da pessoa." else { animationVideoUri = it; animationVideoName = it.lastPathSegment?.substringAfterLast("/") ?: "Vídeo de referência"; message = "Vídeo escolhido. A foto e os movimentos estão prontos para transformar." } } else { library = library + MediaItem(System.currentTimeMillis(), "Vídeo importado", it.toString(), true); message = "Vídeo salvo na biblioteca." }
  } }
  val galleryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
   val item = pendingGalleryItem
@@ -148,11 +152,14 @@ private fun AnimateApp() {
      }
      "Ferramenta" -> Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
       Text(feature.uppercase(), color = neon, fontSize = 21.sp, fontWeight = FontWeight.Black)
-      Text("Escolha o arquivo que deseja usar como origem.", color = Color.White)
-      Button(onClick = { photo.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("Selecionar fotografia") }
-      OutlinedButton(onClick = { video.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Selecionar vídeo", color = neon) }
-      Text("A geração real por IA depende da conexão com um serviço de processamento. Esta versão não finge que uma animação foi criada.", color = muted, fontSize = 12.sp)
-      Text("Use somente rostos e vozes com autorização.", color = neon, fontSize = 12.sp)
+      Text("Siga a ordem: primeiro escolha a foto da pessoa; depois escolha o vídeo com os movimentos que deseja transferir.", color = Color.White)
+      Button(onClick = { photo.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("1 • Escolher imagem") }
+      Text(if (animationPhotoUri == null) "Nenhuma imagem selecionada" else "Imagem: $animationPhotoName", color = if (animationPhotoUri == null) muted else neon, fontSize = 12.sp)
+      OutlinedButton(onClick = { video.launch(arrayOf("video/*")) }, enabled = animationPhotoUri != null, modifier = Modifier.fillMaxWidth()) { Text("2 • Escolher vídeo de referência", color = neon) }
+      Text(if (animationVideoUri == null) "Aguardando vídeo" else "Vídeo: $animationVideoName", color = if (animationVideoUri == null) muted else neon, fontSize = 12.sp)
+      Button(onClick = { message = "Foto e vídeo selecionados. A geração do novo vídeo depende da integração com o serviço de IA; nenhum resultado foi criado ainda." }, enabled = animationPhotoUri != null && animationVideoUri != null, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) { Text("3 • TRANSFORMAR FOTO EM VÍDEO") }
+      Text("O resultado esperado é um novo vídeo da pessoa da foto reproduzindo os movimentos do vídeo de referência.", color = Color.White, fontSize = 12.sp)
+      Text("A geração real por IA ainda precisa ser conectada. Use somente rostos e vozes com autorização.", color = muted, fontSize = 12.sp)
      }
      "Criações" -> {
       Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
