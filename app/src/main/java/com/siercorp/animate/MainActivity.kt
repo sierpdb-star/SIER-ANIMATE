@@ -33,7 +33,7 @@ import org.json.JSONObject
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.siercorp.animate.motion.ReferenceMotionAnalyzer
+import com.siercorp.animate.motion.MotionTransferWorkflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +79,7 @@ private fun AnimateApp() {
  var animationAudioName by remember { mutableStateOf("") }
  var movementText by remember { mutableStateOf("") }
  var processing by remember { mutableStateOf(false) }
+ var processingProgress by remember { mutableStateOf(0) }
  val scope = rememberCoroutineScope()
  fun saveToGallery(item: MediaItem) {
   try {
@@ -195,25 +196,24 @@ private fun AnimateApp() {
         when (feature) {
          "Animar fotografia" -> {
           val reference = animationVideoUri
-          if (reference == null) message = "Escolha o vídeo de referência."
+          val portrait = animationPhotoUri
+          if (reference == null || portrait == null) message = "Escolha primeiro a foto e depois o vídeo de referência."
           else {
            processing = true
-           message = "Analisando os movimentos do vídeo no próprio celular..."
+           processingProgress = 0
+           message = "Analisando e transferindo os movimentos para a foto..."
            scope.launch {
             try {
-             val sequence = withContext(Dispatchers.IO) {
-              ReferenceMotionAnalyzer().use { analyzer -> analyzer.analyze(context, reference, 48) }
+             val resultUri = withContext(Dispatchers.IO) {
+              MotionTransferWorkflow.generate(context, portrait, reference) { progress ->
+               scope.launch(Dispatchers.Main) { processingProgress = progress }
+              }
              }
-             val detected = sequence.detectedFrames
-             val total = sequence.frames.size
-             message = if (detected >= 2) {
-              "ANÁLISE REAL CONCLUÍDA: $detected de $total quadros com movimentos corporais detectados. Duração: ${sequence.durationMs / 1000}s. A foto foi selecionada; a transferência desses movimentos para a pessoa e a exportação MP4 são a próxima etapa do motor."
-             } else {
-              "O vídeo foi lido, mas só $detected de $total quadros tiveram corpo detectado. Tente um vídeo com a pessoa inteira visível, boa iluminação e menos cortes. Nenhum MP4 foi gerado."
-             }
+             library = library + MediaItem(System.currentTimeMillis(), "Animação SIER ANIMATE", resultUri.toString(), true)
+             message = "VÍDEO MP4 GERADO! Salvo em Filmes/SIER ANIMATE e adicionado às Minhas Criações."
             } catch (e: Exception) {
-             message = "Não foi possível analisar o vídeo: ${e.message ?: "formato não compatível ou arquivo inacessível"}"
-            } finally { processing = false }
+             message = "Não foi possível gerar o MP4: " + (e.message ?: "erro no processamento")
+            } finally { processing = false; processingProgress = 0 }
            }
           }
          }
@@ -225,7 +225,7 @@ private fun AnimateApp() {
         }
        }, enabled = ready && !processing, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) {
         if (processing) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
-        Text(if (processing) "ANALISANDO..." else when(feature) {
+        Text(if (processing) "CRIANDO VÍDEO... " + processingProgress + "%" else when(feature) {
          "Transformar em desenho" -> "APLICAR ESTILO"
          "Minha voz" -> "USAR MINHA VOZ"
          "Movimentação por texto" -> "ANIMAR COM TEXTO"
@@ -234,7 +234,7 @@ private fun AnimateApp() {
          else -> "TRANSFORMAR FOTO EM VÍDEO"
         })
        }
-       Text(if (feature == "Animar fotografia") "Etapa 1: análise local dos movimentos do vídeo. A transferência para a foto e a renderização do MP4 serão etapas seguintes. Não usa serviço externo de IA." else "Esta ferramenta ainda não possui motor de processamento. Selecionar arquivos não cria o resultado.", color = muted, fontSize = 12.sp)
+       Text(if (feature == "Animar fotografia") "Motor local: transfere deslocamento, escala e inclinação corporal para a foto e exporta MP4. Nesta primeira versão a foto se move como uma camada 2D; ainda não articula braços e pernas separadamente. Sem serviço externo de IA." else "Esta ferramenta ainda não possui motor de processamento. Selecionar arquivos não cria o resultado.", color = muted, fontSize = 12.sp)
       }
      }
      "Criações" -> {
