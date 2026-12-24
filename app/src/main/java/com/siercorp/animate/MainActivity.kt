@@ -207,12 +207,12 @@ private fun AnimateApp() {
              val detected = sequence.detectedFrames
              val total = sequence.frames.size
              message = if (detected >= 2) {
-              "ANÁLISE REAL CONCLUÍDA: $detected de $total quadros com movimentos corporais detectados. Duração: \${sequence.durationMs / 1000}s. A foto foi selecionada; a transferência desses movimentos para a pessoa e a exportação MP4 são a próxima etapa do motor."
+              "ANÁLISE REAL CONCLUÍDA: $detected de $total quadros com movimentos corporais detectados. Duração: ${sequence.durationMs / 1000}s. A foto foi selecionada; a transferência desses movimentos para a pessoa e a exportação MP4 são a próxima etapa do motor."
              } else {
               "O vídeo foi lido, mas só $detected de $total quadros tiveram corpo detectado. Tente um vídeo com a pessoa inteira visível, boa iluminação e menos cortes. Nenhum MP4 foi gerado."
              }
             } catch (e: Exception) {
-             message = "Não foi possível analisar o vídeo: \${e.message ?: "formato não compatível ou arquivo inacessível"}"
+             message = "Não foi possível analisar o vídeo: ${e.message ?: "formato não compatível ou arquivo inacessível"}"
             } finally { processing = false }
            }
           }
