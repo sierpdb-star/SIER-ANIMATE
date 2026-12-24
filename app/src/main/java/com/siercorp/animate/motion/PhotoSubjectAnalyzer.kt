@@ -69,7 +69,7 @@ class PhotoSubjectAnalyzer : Closeable {
         confidence.rewind()
         confidence.order(ByteOrder.nativeOrder())
         val values = FloatArray(maskWidth * maskHeight)
-        confidence.get(values)
+        confidence.asFloatBuffer().get(values)
         val pixels = IntArray(width * height)
         source.getPixels(pixels, 0, width, 0, 0, width, height)
         for (y in 0 until height) {
