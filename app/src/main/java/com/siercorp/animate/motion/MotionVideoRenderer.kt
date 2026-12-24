@@ -67,7 +67,8 @@ object MotionVideoRenderer {
             }
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
-            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val activeMuxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = activeMuxer
             val bufferInfo = MediaCodec.BufferInfo()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val frameBitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
@@ -112,8 +113,8 @@ object MotionVideoRenderer {
 
                 var outputIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000)
                 if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED && !muxerStarted) {
-                    trackIndex = muxer.addTrack(codec.outputFormat)
-                    muxer.start()
+                    trackIndex = activeMuxer.addTrack(codec.outputFormat)
+                    activeMuxer.start()
                     muxerStarted = true
                     outputIndex = codec.dequeueOutputBuffer(bufferInfo, 0)
                 }
@@ -124,7 +125,7 @@ object MotionVideoRenderer {
                         if (!muxerStarted) error("Formato de saída do MP4 não foi inicializado.")
                         encoded.position(bufferInfo.offset)
                         encoded.limit(bufferInfo.offset + bufferInfo.size)
-                        muxer.writeSampleData(trackIndex, encoded, bufferInfo)
+                        activeMuxer.writeSampleData(trackIndex, encoded, bufferInfo)
                     }
                     val eos = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     codec.releaseOutputBuffer(outputIndex, false)
