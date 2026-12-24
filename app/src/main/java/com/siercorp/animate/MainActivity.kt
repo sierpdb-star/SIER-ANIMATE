@@ -33,6 +33,10 @@ import org.json.JSONObject
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.siercorp.animate.motion.ReferenceMotionAnalyzer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val bg = Color(0xFF090A0C)
 private val panel = Color(0xFF17191E)
@@ -74,6 +78,8 @@ private fun AnimateApp() {
  var animationAudioUri by remember { mutableStateOf<Uri?>(null) }
  var animationAudioName by remember { mutableStateOf("") }
  var movementText by remember { mutableStateOf("") }
+ var processing by remember { mutableStateOf(false) }
+ val scope = rememberCoroutineScope()
  fun saveToGallery(item: MediaItem) {
   try {
    val resolver = context.contentResolver
@@ -185,8 +191,41 @@ private fun AnimateApp() {
        if (needsText) {
         OutlinedTextField(value = movementText, onValueChange = { movementText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Descreva o movimento") }, placeholder = { Text("Ex.: sorrir, acenar e dançar") }, minLines = 3, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = neon, focusedLabelColor = neon, cursorColor = neon))
        }
-       Button(onClick = { message = "Seleção concluída. A interface está configurada; o motor desta ferramenta ainda precisa ser desenvolvido. Nenhum vídeo foi gerado." }, enabled = ready, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) {
-        Text(when(feature) {
+       Button(onClick = {
+        when (feature) {
+         "Animar fotografia" -> {
+          val reference = animationVideoUri
+          if (reference == null) message = "Escolha o vídeo de referência."
+          else {
+           processing = true
+           message = "Analisando os movimentos do vídeo no próprio celular..."
+           scope.launch {
+            try {
+             val sequence = withContext(Dispatchers.IO) {
+              ReferenceMotionAnalyzer().use { analyzer -> analyzer.analyze(context, reference, 48) }
+             }
+             val detected = sequence.detectedFrames
+             val total = sequence.frames.size
+             message = if (detected >= 2) {
+              "ANÁLISE REAL CONCLUÍDA: $detected de $total quadros com movimentos corporais detectados. Duração: \${sequence.durationMs / 1000}s. A foto foi selecionada; a transferência desses movimentos para a pessoa e a exportação MP4 são a próxima etapa do motor."
+             } else {
+              "O vídeo foi lido, mas só $detected de $total quadros tiveram corpo detectado. Tente um vídeo com a pessoa inteira visível, boa iluminação e menos cortes. Nenhum MP4 foi gerado."
+             }
+            } catch (e: Exception) {
+             message = "Não foi possível analisar o vídeo: \${e.message ?: "formato não compatível ou arquivo inacessível"}"
+            } finally { processing = false }
+           }
+          }
+         }
+         "Trocar rosto em vídeo" -> message = "Foto e vídeo selecionados. O motor de troca de rosto ainda não foi implementado; nenhum vídeo foi gerado."
+         "Foto falando ou cantando" -> message = "Imagem e áudio selecionados. O motor de sincronização labial ainda não foi implementado; nenhum vídeo foi gerado."
+         "Transformar em desenho" -> message = "Imagem selecionada. O filtro de desenho ainda não foi implementado."
+         "Minha voz" -> message = "Áudio selecionado. A ferramenta de voz ainda não foi implementada."
+         "Movimentação por texto" -> message = "Imagem e descrição selecionadas. O motor de animação por texto ainda não foi implementado; nenhum vídeo foi gerado."
+        }
+       }, enabled = ready && !processing, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = neon, contentColor = Color.Black)) {
+        if (processing) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+        Text(if (processing) "ANALISANDO..." else when(feature) {
          "Transformar em desenho" -> "APLICAR ESTILO"
          "Minha voz" -> "USAR MINHA VOZ"
          "Movimentação por texto" -> "ANIMAR COM TEXTO"
@@ -195,7 +234,7 @@ private fun AnimateApp() {
          else -> "TRANSFORMAR FOTO EM VÍDEO"
         })
        }
-       Text("Esta tela não depende de um serviço externo de IA. A função de processamento ainda está em desenvolvimento; selecionar os arquivos não cria o resultado.", color = muted, fontSize = 12.sp)
+       Text(if (feature == "Animar fotografia") "Etapa 1: análise local dos movimentos do vídeo. A transferência para a foto e a renderização do MP4 serão etapas seguintes. Não usa serviço externo de IA." else "Esta ferramenta ainda não possui motor de processamento. Selecionar arquivos não cria o resultado.", color = muted, fontSize = 12.sp)
       }
      }
      "Criações" -> {
