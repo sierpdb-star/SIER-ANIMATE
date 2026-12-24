@@ -75,9 +75,10 @@ object MotionVideoRenderer {
             val canvas = Canvas(frameBitmap)
             val scaledPhoto = fit(photo, WIDTH, HEIGHT)
             var submitted = 0
-            var ended = false
-            while (!ended) {
-                if (submitted < frameCount) {
+            var inputEnded = false
+            var outputEnded = false
+            while (!outputEnded) {
+                if (!inputEnded && submitted < frameCount) {
                     val ptsUs = submitted * 1_000_000L / FPS
                     val pose = interpolatePose(poses, ptsUs, sequence.durationMs * 1000L)
                     val dx = (pose.cx - first.cx) * 0.9f
@@ -103,11 +104,11 @@ object MotionVideoRenderer {
                         submitted++
                         onProgress((submitted * 90) / frameCount)
                     }
-                } else {
+                } else if (!inputEnded) {
                     val inputIndex = codec.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
                         codec.queueInputBuffer(inputIndex, 0, 0, frameCount * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        ended = true
+                        inputEnded = true
                     }
                 }
 
@@ -129,7 +130,7 @@ object MotionVideoRenderer {
                     }
                     val eos = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                     codec.releaseOutputBuffer(outputIndex, false)
-                    if (eos) break
+                    if (eos) { outputEnded = true; break }
                     outputIndex = codec.dequeueOutputBuffer(bufferInfo, 0)
                 }
             }
@@ -212,6 +213,6 @@ object MotionVideoRenderer {
         }
         out.put(yPlane)
         if (planar) { out.put(uPlane); out.put(vPlane) }
-        else for (i in 0 until chromaSize) { out.put(vPlane[i]); out.put(uPlane[i]) }
+        else for (i in 0 until chromaSize) { out.put(uPlane[i]); out.put(vPlane[i]) }
     }
 }
