@@ -51,20 +51,22 @@ object MotionVideoRenderer {
         val first = bodyPose(poses.first())
         val codec = MediaCodec.createEncoderByType("video/avc")
         var muxer: MediaMuxer? = null
-        var inputSurfaceFormat: MediaFormat? = null
         var trackIndex = -1
         var muxerStarted = false
         try {
+            val capabilities = codec.codecInfo.getCapabilitiesForType("video/avc")
+            val colorFormat = capabilities.colorFormats.firstOrNull {
+                it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar ||
+                    it == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+            } ?: error("Este celular não oferece um formato YUV compatível para exportar MP4.")
             val format = MediaFormat.createVideoFormat("video/avc", WIDTH, HEIGHT).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, colorFormat)
                 setInteger(MediaFormat.KEY_BIT_RATE, 2_000_000)
                 setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
-            val colorFormat = codec.outputFormat.getInteger(MediaFormat.KEY_COLOR_FORMAT)
-            inputSurfaceFormat = format
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             val bufferInfo = MediaCodec.BufferInfo()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -109,15 +111,17 @@ object MotionVideoRenderer {
                 }
 
                 var outputIndex = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED && !muxerStarted) {
+                    trackIndex = muxer.addTrack(codec.outputFormat)
+                    muxer.start()
+                    muxerStarted = true
+                    outputIndex = codec.dequeueOutputBuffer(bufferInfo, 0)
+                }
                 while (outputIndex >= 0) {
                     val encoded = codec.getOutputBuffer(outputIndex)
                     if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) bufferInfo.size = 0
                     if (bufferInfo.size > 0 && encoded != null) {
-                        if (!muxerStarted) {
-                            trackIndex = muxer.addTrack(codec.outputFormat)
-                            muxer.start()
-                            muxerStarted = true
-                        }
+                        if (!muxerStarted) error("Formato de saída do MP4 não foi inicializado.")
                         encoded.position(bufferInfo.offset)
                         encoded.limit(bufferInfo.offset + bufferInfo.size)
                         muxer.writeSampleData(trackIndex, encoded, bufferInfo)
@@ -187,8 +191,7 @@ object MotionVideoRenderer {
 
     private fun rgbToYuv(pixels: IntArray, out: java.nio.ByteBuffer, colorFormat: Int) {
         val planar = colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
-        val semi = colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar ||
-            colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
+        val semi = colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
         require(planar || semi) { "Formato de vídeo YUV não suportado pelo codificador: $colorFormat" }
         val ySize = WIDTH * HEIGHT
         val chromaSize = ySize / 4
@@ -199,10 +202,10 @@ object MotionVideoRenderer {
         for (row in 0 until HEIGHT) for (col in 0 until WIDTH) {
             val c = pixels[row * WIDTH + col]
             val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
-            yPlane[yIndex++] = ((66 * r + 129 * g + 25 * b + 128 shr 8) + 16).coerceIn(0, 255).toByte()
+            yPlane[yIndex++] = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255).toByte()
             if (row % 2 == 0 && col % 2 == 0) {
-                uPlane[uvIndex] = ((-38 * r - 74 * g + 112 * b + 128 shr 8) + 128).coerceIn(0, 255).toByte()
-                vPlane[uvIndex] = ((112 * r - 94 * g - 18 * b + 128 shr 8) + 128).coerceIn(0, 255).toByte()
+                uPlane[uvIndex] = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
+                vPlane[uvIndex] = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
                 uvIndex++
             }
         }
