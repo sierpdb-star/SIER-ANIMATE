@@ -23,5 +23,7 @@ dependencies {
  implementation("androidx.compose.ui:ui-tooling-preview")
  implementation("androidx.compose.material3:material3")
  implementation("androidx.compose.material:material-icons-extended")
+ // Pose estimation used to extract reference-video movement locally on the device.
+ implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
  debugImplementation("androidx.compose.ui:ui-tooling")
 }
