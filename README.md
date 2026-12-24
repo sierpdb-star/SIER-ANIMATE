@@ -1,10 +1,25 @@
 # SIER ANIMATE
-Aplicativo Android da SIER CORP para criação e organização de projetos de animação por IA.
 
-- Identidade visual preta com amarelo neon.
-- Ferramentas para animar fotos, dança, troca de rosto autorizada, vídeos, foto falando/cantando, estilos e voz.
-- Biblioteca local com seleção múltipla, lixeira, restauração e exclusão permanente.
+Sistema Inteligente de Edição de Retrato.
 
-**Estado:** interface Android e fluxo de importação/organização local implementados. Geração de vídeo, face swap, sincronização labial e clonagem de voz exigem integração com provedor de IA/backend e credenciais; a interface não simula resultados inexistentes.
+Aplicativo Android com identidade visual preta e amarelo neon da SIER CORP.
 
-Build: Android Studio, JDK 17, tarefa `assembleDebug`.
+## Pipeline de animação
+
+A primeira versão do motor segue uma abordagem de transferência de movimento, sem depender de uma API de geração de vídeo de terceiros:
+
+1. **Análise do vídeo:** amostrar quadros e detectar pontos corporais (pose/landmarks).
+2. **Preparação da foto:** segmentar a pessoa e criar uma malha 2D articulada.
+3. **Transferência:** adaptar o esqueleto de referência à proporção da pessoa fotografada e deformar a malha.
+4. **Renderização:** compor os quadros e exportar um MP4.
+
+### Estado atual
+
+- O Android já possui a seleção sequencial de foto e vídeo.
+- `ReferenceMotionAnalyzer` implementa a primeira etapa: extrai amostras do vídeo e registra landmarks corporais normalizados.
+- A análise roda localmente com ML Kit Pose Detection; não envia o vídeo a uma API de geração.
+- Segmentação da pessoa, deformação da malha e exportação do vídeo serão implementadas nas próximas etapas. A análise de movimento não deve ser apresentada como vídeo finalizado.
+
+## Desenvolvimento
+
+Abra o projeto no Android Studio e execute `assembleDebug`.
